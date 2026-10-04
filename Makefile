@@ -551,3 +551,8 @@ test-release: package
 
 lock:
 	$(DUNE) pkg lock
+.PHONY: test-rpc
+test-rpc: build
+	$(CONTRACT) build test/fixtures/rpc --output $(WORK)/rpc --targets typescript
+	$(DENO) check test/deno/rpc_test.ts
+	$(DENO) run test/deno/rpc_test.ts

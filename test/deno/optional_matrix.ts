@@ -11,7 +11,7 @@ interface ChoiceValue {
 }
 
 interface Box {
-  ownerId: string;
+  owner_id: string;
   text?: string;
   count?: number;
   flag?: boolean;
@@ -40,16 +40,16 @@ function fail(message: string): never {
 }
 
 const cases: { id: string; value: Box }[] = [
-  { id: "absent", value: { ownerId: "o1" } },
-  { id: "empty_string", value: { ownerId: "o1", text: "" } },
-  { id: "zero", value: { ownerId: "o1", count: 0 } },
-  { id: "false", value: { ownerId: "o1", flag: false } },
-  { id: "empty_list", value: { ownerId: "o1", items: [] } },
-  { id: "variant_text", value: { ownerId: "o1", choice: { tag: "Text", value: "x" } } },
-  { id: "variant_void", value: { ownerId: "o1", choice: { tag: "Empty" } } },
+  { id: "absent", value: { owner_id: "o1" } },
+  { id: "empty_string", value: { owner_id: "o1", text: "" } },
+  { id: "zero", value: { owner_id: "o1", count: 0 } },
+  { id: "false", value: { owner_id: "o1", flag: false } },
+  { id: "empty_list", value: { owner_id: "o1", items: [] } },
+  { id: "variant_text", value: { owner_id: "o1", choice: { tag: "Text", value: "x" } } },
+  { id: "variant_void", value: { owner_id: "o1", choice: { tag: "Empty" } } },
   {
     id: "all_present",
-    value: { ownerId: "o1", text: "", count: 0, flag: false, items: [], choice: { tag: "Empty" } },
+    value: { owner_id: "o1", text: "", count: 0, flag: false, items: [], choice: { tag: "Empty" } },
   },
 ];
 
@@ -91,7 +91,7 @@ function checkSemantics(id: string, value: Box): void {
     }
   })();
   if (!expected) fail(`case ${id} decoded to the wrong typed value`);
-  if (value.ownerId !== "o1") fail(`case ${id} lost the required field`);
+  if (value.owner_id !== "o1") fail(`case ${id} lost the required field`);
 }
 
 const [mode, apiDir, arg, out] = Deno.args;

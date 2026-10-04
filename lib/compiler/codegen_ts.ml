@@ -487,7 +487,7 @@ let rec ts_decode ~local expr path (type_ : Schema.type_) =
 let path_of ~module_name name = module_name ^ "." ^ name
 
 let field_declaration ~local (field : Schema.field) =
-  let name = Naming.ts_camel_case field.name in
+  let name = Naming.ts_field field.name in
   match field.type_ with
   | Schema.Optional inner ->
     Printf.sprintf "  %s?: %s;" name (ts_type ~local inner)
@@ -517,7 +517,7 @@ let struct_code ~module_name (message : Schema.message) fields =
   List.iteri
     (fun index (field : Schema.field) ->
       if index > 0 then p ", ";
-      let access = "v." ^ Naming.ts_camel_case field.name in
+      let access = "v." ^ Naming.ts_field field.name in
       let field_path = path ^ "." ^ field.name in
       match field.type_ with
       | Schema.Optional inner ->
@@ -537,7 +537,7 @@ let struct_code ~module_name (message : Schema.message) fields =
         | Schema.Optional _ -> None
         | type_ ->
           Some
-            (Printf.sprintf "%s: %s" (Naming.ts_camel_case field.name)
+            (Printf.sprintf "%s: %s" (Naming.ts_field field.name)
                (ts_decode ~local (Printf.sprintf "arr[%d]" index)
                   (path ^ "." ^ field.name) type_)))
       (List.mapi (fun index field -> (index, field)) fields)
@@ -548,7 +548,7 @@ let struct_code ~module_name (message : Schema.message) fields =
       match field.type_ with
       | Schema.Optional inner ->
         p "  if (arr[%d] !== null) { out.%s = %s; }\n" index
-          (Naming.ts_camel_case field.name)
+          (Naming.ts_field field.name)
           (ts_decode ~local (Printf.sprintf "arr[%d]" index)
              (path ^ "." ^ field.name) inner)
       | _ -> ())
@@ -661,10 +661,26 @@ let module_code (module_ : Schema.module_) =
     (fun name ->
       p "import * as %s from \"./%s\";\n" name (Naming.ts_file name))
     (referenced_modules module_);
+  if module_.methods <> [] then
+    p "import type { RpcContext as CyrografRpcContext } from \"./rpc.ts\";\n";
   p "\n";
   Naming.topo_sort module_
   |> List.iter (fun message ->
       p "%s\n" (message_code ~module_name:module_.name message));
+  let ref_name (q : Schema.qualified) =
+    if q.module_name = "" || q.module_name = module_.name then q.message_name
+    else q.module_name ^ "." ^ q.message_name
+  in
+  List.iter
+    (fun (method_ : Schema.method_) ->
+      let ident = "_rpc_" ^ method_.name in
+      p "async function %s(ctx: CyrografRpcContext, request: %s): Promise<%s> {\n"
+        ident (ref_name method_.request) (ref_name method_.response);
+      p "  const payload = %s.toDrut(request);\n" (ref_name method_.request);
+      p "  const response = await ctx.invoke(%S, %S, payload);\n" module_.name method_.name;
+      p "  return %s.fromDrut(response);\n}\n" (ref_name method_.response);
+      p "export { %s as %s };\n\n" ident method_.name)
+    module_.methods;
   Buffer.contents buffer
 
 let generate ~modules : Kernel.artifact list =
@@ -675,4 +691,6 @@ let generate ~modules : Kernel.artifact list =
           contents = module_code module_ })
       modules
   in
-  { Kernel.path = "typescript/wire.ts"; contents = wire_helper } :: module_artifacts
+  { Kernel.path = "typescript/rpc.ts";
+    contents = "export interface RpcContext {\n  invoke(service: string, method: string, payload: string): Promise<string>;\n}\n" }
+  :: { Kernel.path = "typescript/wire.ts"; contents = wire_helper } :: module_artifacts

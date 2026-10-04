@@ -50,7 +50,7 @@ let target_name = function
 
 let normalize_for = function
   | Ocaml -> Naming.ocaml_field
-  | Typescript -> Naming.ts_camel_case
+  | Typescript -> Naming.ts_field
   | Go -> Naming.go_public_name
   | Dart -> Naming.dart_camel_case
   | Python -> Naming.python_field

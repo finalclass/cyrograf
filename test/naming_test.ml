@@ -73,14 +73,14 @@ let () =
   let json = CC.Descriptor.schema_json schema in
 
   check "ocaml keeps owner_id" (contains ocaml "owner_id : string");
-  check "typescript uses ownerId" (contains ts "ownerId: string");
+  check "typescript preserves owner_id" (contains ts "owner_id: string");
   check "go uses OwnerID" (contains go "OwnerID string");
   check "dart uses ownerId" (contains dart "ownerId;");
   check "python keeps owner_id" (contains python "owner_id: str");
   check "java uses ownerId" (contains java "ownerId");
   check "java keyword suffix" (contains java "class_");
   check "ocaml keyword suffix" (contains ocaml "class'");
-  check "typescript keyword suffix" (contains ts "class_: string");
+  check "typescript preserves keyword property" (contains ts "class: string");
   check "dart keyword suffix" (contains dart "class_");
   check "python keyword suffix" (contains python "class_: str");
   check "csharp uses OwnerId" (contains csharp "OwnerId");

@@ -29,7 +29,7 @@ const config = {
 const positive = `
 import { ReserveRequest } from "./orders.ts";
 
-const text: string = ReserveRequest.toDrut({ ownerId: "o1", quantity: 2 });
+const text: string = ReserveRequest.toDrut({ owner_id: "o1", quantity: 2 });
 const request: ReserveRequest = ReserveRequest.fromDrut(text);
 const note: string | undefined = request.note;
 if (note !== undefined) {
@@ -37,7 +37,7 @@ if (note !== undefined) {
   void present;
 }
 const withNote: string = ReserveRequest.toDrut({
-  ownerId: "o1",
+  owner_id: "o1",
   quantity: 2,
   note: "hi",
 });
@@ -48,13 +48,13 @@ const negative = `
 import { ReserveRequest } from "./orders.ts";
 
 // Explicit null is not a valid optional field value.
-const bad: string = ReserveRequest.toDrut({ ownerId: "o1", quantity: 2, note: null });
+const bad: string = ReserveRequest.toDrut({ owner_id: "o1", quantity: 2, note: null });
 void bad;
 
 // Explicit undefined is not assignable to an optional field under
 // exactOptionalPropertyTypes; absence is the omitted property, not a value.
 const badUndefined: string = ReserveRequest.toDrut({
-  ownerId: "o1",
+  owner_id: "o1",
   quantity: 2,
   note: undefined,
 });

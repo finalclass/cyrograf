@@ -1,0 +1,8 @@
+struct Request {
+  user_id: String
+  is_archived: Bool
+}
+variant Response {
+  Success
+  NotAllowed
+}

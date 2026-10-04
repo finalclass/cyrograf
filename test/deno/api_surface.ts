@@ -100,9 +100,9 @@ Deno.writeTextFileSync(
   tsPositive,
   `import { ReserveRequest } from "./orders.ts";
 
-const text: string = ReserveRequest.toDrut({ ownerId: "o1", quantity: 2 });
+const text: string = ReserveRequest.toDrut({ owner_id: "o1", quantity: 2 });
 const value: ReserveRequest = ReserveRequest.fromDrut(text);
-void value.ownerId;
+void value.owner_id;
 `,
 );
 Deno.writeTextFileSync(

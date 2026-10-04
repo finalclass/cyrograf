@@ -62,7 +62,7 @@ let qualified_message target ~module_name ~message_name =
 let normalize_field target =
   match target with
   | Ocaml -> Naming.ocaml_field
-  | Typescript -> Naming.ts_camel_case
+  | Typescript -> Naming.ts_field
   | Go -> Naming.go_public_name
   | Dart -> Naming.dart_camel_case
   | Python -> Naming.python_field

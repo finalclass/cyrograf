@@ -157,15 +157,17 @@ lub helperów Optional/Option.
 
 ## Nazwy w językach docelowych
 
-Nazwy kanoniczne schematu pochodzą ze źródła. Pola i metody OCaml pozostają
-w snake_case, TypeScriptu i Darta używają lowerCamelCase, a eksportowane pola
+Nazwy kanoniczne schematu pochodzą ze źródła. Pola i metody OCaml
+i TypeScriptu zachowują nazwy kontraktu w snake_case; pola Darta używają lowerCamelCase, a eksportowane pola
 i nazwy metod Go używają UpperCamelCase. Konwersja dzieli nazwę po `_`
 i zachowuje cyfry; w Go segment `id` ma pisownię `ID`.
-Przykład `owner_id`: OCaml `owner_id`, TS/Dart `ownerId`, Go `OwnerID`.
+Przykład `owner_id`: OCaml `owner_id`, TS `owner_id`, Dart `ownerId`, Go `OwnerID`.
 Te same reguły dotyczą nazw metod w generowanych deklaracjach sygnatur.
 Nie zmieniamy tagów konstruktorów ani nazw w deskryptorze.
 
-Konflikt ze słowem zastrzeżonym targetu rozwiązuje końcowy `_`.
+TypeScript zachowuje również nazwy pól będące słowami kluczowymi; eksporty
+operacji używają bezpiecznych lokalnych identyfikatorów. W pozostałych targetach
+konflikt ze słowem zastrzeżonym rozwiązuje końcowy `_`.
 Jeżeli wynik koliduje z inną deklaracją albo wymaganym członem API,
 `check`/analiza targetu odrzuca kolizję; generator nie dopisuje losowych
 sufiksów i nie tworzy błędnego kodu. Nazwy przypadków wariantu i konstruktorów
@@ -404,3 +406,14 @@ całego wyniku określa `ArtifactAccess` w [tooling.md](tooling.md).
 W output nie ma Proxy, Rpc.post, globalnych rejestrów usług, make_spec,
 inicjalizacji serwera, endpointów `/rpc/`, nagłówków CSRF ani automatycznego ctx.
 Wyjątki i helpery dekodowania nie mogą importować frameworka.
+
+## Klient operacji TypeScript
+
+Każda zadeklarowana operacja jest eksportowana z modułu danych pod dokładną
+nazwą kontraktu: `Service.method(ctx, request): Promise<Response>`.
+`typescript/rpc.ts` definiuje niezależny od frameworka `RpcContext` z metodą
+`invoke(service, method, payload): Promise<string>`. Kontekst pozostaje lokalny;
+nie jest polem wiadomości ani źródłem tożsamości serwera. Funkcja koduje request
+przez wygenerowany kodek, wywołuje kontekst i dekoduje odpowiedź. Domenowe
+warianty są wartościami; błędy kodowania, transportu i dekodowania odrzucają
+Promise. Nie powstaje HTTP, zarządzanie tokenami ani zależność od Well.

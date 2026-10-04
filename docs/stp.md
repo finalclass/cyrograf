@@ -373,3 +373,10 @@ z wymaganymi narzędziami. Smoke edytorów, którego nie wykonano w CI, musi mie
 osobny rzeczywisty wynik przed uznaniem wydania za gotowe. Raport nie zastępuje
 braku narzędzia sukcesem i nie nadaje etykiety pełnej zgodności częściowemu
 korpusowi. Samo wydanie publiczne nie jest testem ani częścią tego zlecenia.
+
+## Klient operacji TypeScript
+
+`make test-rpc` generuje klienta i wykonuje operacje ze snake_case, referencjami
+między modułami oraz kontekstami dwóch aktorów. Sprawdza dokładny tekst Drutu,
+normalne warianty odmowy, odrzucenie Promise po błędzie transportu i odrzucenie
+wadliwej odpowiedzi. Klient kompiluje się bez Well i npm.

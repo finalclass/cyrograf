@@ -67,19 +67,7 @@ let camel_case name =
              rest)
   else name
 
-let ts_keywords =
-  [ "any"; "as"; "boolean"; "break"; "case"; "catch"; "class"; "const";
-    "constructor"; "continue"; "debugger"; "default"; "delete"; "do"; "else";
-    "enum"; "export"; "extends"; "false"; "finally"; "for"; "from"; "function";
-    "get"; "if"; "implements"; "import"; "in"; "instanceof"; "interface"; "let";
-    "new"; "null"; "number"; "of"; "package"; "private"; "protected"; "public";
-    "return"; "set"; "static"; "string"; "super"; "switch"; "this"; "throw";
-    "true"; "try"; "typeof"; "undefined"; "var"; "void"; "while"; "with";
-    "yield" ]
-
-let ts_camel_case name =
-  let value = camel_case name in
-  if List.mem value ts_keywords then value ^ "_" else value
+let ts_field name = name
 
 let dart_camel_case name =
   let value = camel_case name in

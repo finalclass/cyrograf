@@ -197,7 +197,7 @@ let info_projection () =
   check "typescript data artifact"
     (CC.Info.data_artifact CC.Typescript ~module_name:"Orders" = "typescript/orders.ts");
   check "typescript field normalization"
-    (CC.Info.normalize_field CC.Typescript "owner_id" = "ownerId");
+    (CC.Info.normalize_field CC.Typescript "owner_id" = "owner_id");
   check "go field normalization"
     (CC.Info.normalize_field CC.Go "owner_id" = "OwnerID");
   check "go data artifact"

@@ -28,16 +28,16 @@ function assert(condition: boolean, message: string): void {
 const absent = ReserveRequest.fromDrut('["o1",2,null]');
 assert(!Object.prototype.hasOwnProperty.call(absent, "note"), "absent optional has an own property");
 
-const fromAbsent = ReserveRequest.toDrut({ ownerId: "o1", quantity: 2 });
-const fromUndefined = ReserveRequest.toDrut({ ownerId: "o1", quantity: 2, note: undefined });
+const fromAbsent = ReserveRequest.toDrut({ owner_id: "o1", quantity: 2 });
+const fromUndefined = ReserveRequest.toDrut({ owner_id: "o1", quantity: 2, note: undefined });
 assert(fromAbsent === fromUndefined, "undefined and absence must encode identically");
 
-const present = ReserveRequest.toDrut({ ownerId: "o1", quantity: 2, note: "" });
+const present = ReserveRequest.toDrut({ owner_id: "o1", quantity: 2, note: "" });
 assert(present === '["o1",2,""]', "present empty string must stay present");
 
 let rejected = false;
 try {
-  ReserveRequest.toDrut({ ownerId: "o1", quantity: 2, note: null as unknown as string });
+  ReserveRequest.toDrut({ owner_id: "o1", quantity: 2, note: null as unknown as string });
 } catch {
   rejected = true;
 }
@@ -51,7 +51,7 @@ assert(!Object.prototype.hasOwnProperty.call(allAbsent, "items"), "items absent"
 assert(!Object.prototype.hasOwnProperty.call(allAbsent, "choice"), "choice absent");
 
 const emptyPresent = OptionalBox.toDrut({
-  ownerId: "o1",
+  owner_id: "o1",
   text: "",
   count: 0,
   flag: false,
@@ -61,7 +61,7 @@ const emptyPresent = OptionalBox.toDrut({
 assert(emptyPresent === '["o1","",0,false,[],["Empty",null]]', "empty values stay present");
 
 const payload = OptionalBox.toDrut({
-  ownerId: "o1",
+  owner_id: "o1",
   choice: { tag: "Text", value: "x" },
 });
 assert(payload === '["o1",null,null,null,null,["Text","x"]]', "variant payload");
