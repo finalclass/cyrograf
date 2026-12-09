@@ -413,6 +413,36 @@ function scanDuplicateKeys(text: string): void {
 export function parseWireText(text: string): unknown {
   return parseStrictText(text);
 }
+
+interface WireCodec {
+  encode(value: unknown, path: string): unknown;
+  decode(wire: unknown, path: string): unknown;
+}
+
+const wireCodecs = new WeakMap<object, WireCodec>();
+
+export function registerCodec<T>(
+  target: object,
+  encode: (value: T, path: string) => unknown,
+  decode: (wire: unknown, path: string) => T,
+): void {
+  wireCodecs.set(target, {
+    encode: encode as (value: unknown, path: string) => unknown,
+    decode,
+  });
+}
+
+export function encodeRef(target: object, value: unknown, path: string): unknown {
+  const codec = wireCodecs.get(target);
+  if (!codec) fail("MissingCodec", path, "unregistered codec");
+  return codec.encode(value, path);
+}
+
+export function decodeRef<T>(target: object, wire: unknown, path: string): T {
+  const codec = wireCodecs.get(target);
+  if (!codec) fail("MissingCodec", path, "unregistered codec");
+  return codec.decode(wire, path) as T;
+}
 |}
 
 (* ── Naming helpers ───────────────────────────────────────────────── *)
@@ -449,8 +479,11 @@ let rec ts_encode ~local expr path (type_ : Schema.type_) =
   | Schema.Primitive Schema.Record ->
     Printf.sprintf "encodeRecord(%s, %S)" expr path
   | Schema.Reference qualified ->
-    Printf.sprintf "parseWireText(%s.toDrut(%s))"
-      (reference_type ~local qualified) expr
+    if qualified.module_name = local then
+      Printf.sprintf "wireEncode%s(%s, %S)" qualified.message_name expr path
+    else
+      Printf.sprintf "encodeRef(%s, %s, %S)"
+        (reference_type ~local qualified) expr path
   | Schema.List inner ->
     Printf.sprintf "%s.map((x, i) => %s)" expr
       (ts_encode ~local "x" (path ^ "[${i}]") inner)
@@ -473,8 +506,11 @@ let rec ts_decode ~local expr path (type_ : Schema.type_) =
   | Schema.Primitive Schema.Record ->
     Printf.sprintf "asRecord(%s, %S)" expr path
   | Schema.Reference qualified ->
-    Printf.sprintf "%s.fromDrut(stringifyWire(%s))"
-      (reference_type ~local qualified) expr
+    if qualified.module_name = local then
+      Printf.sprintf "wireDecode%s(%s, %S)" qualified.message_name expr path
+    else
+      let target = reference_type ~local qualified in
+      Printf.sprintf "decodeRef<%s>(%s, %s, %S)" target target expr path
   | Schema.List inner ->
     Printf.sprintf "asArray(%s, %S).map((x, i) => %s)" expr path
       (ts_decode ~local "x" (path ^ "[${i}]") inner)
@@ -500,7 +536,8 @@ let text_object buffer name =
     name name;
   p "  fromDrut(text: string): %s { return wireDecode%s(parseWireText(text)); },\n"
     name name;
-  p "};\n"
+  p "};\n";
+  p "registerCodec(%s, wireEncode%s, wireDecode%s);\n" name name name
 
 let struct_code ~module_name (message : Schema.message) fields =
   let buffer = Buffer.create 512 in
@@ -656,7 +693,7 @@ let referenced_modules (module_ : Schema.module_) =
 let module_code (module_ : Schema.module_) =
   let buffer = Buffer.create 1024 in
   let p fmt = Printf.bprintf buffer fmt in
-  p "import { WireError, fail, asArray, asString, asInt, asFloat, asBool, asNull, asRecord, encodeString, encodeInt, encodeFloat, encodeBool, encodeNull, encodeRecord, stringifyWire, parseWireText } from \"./wire.ts\";\n";
+  p "import { WireError, fail, asArray, asString, asInt, asFloat, asBool, asNull, asRecord, encodeString, encodeInt, encodeFloat, encodeBool, encodeNull, encodeRecord, stringifyWire, parseWireText, registerCodec, encodeRef, decodeRef } from \"./wire.ts\";\n";
   List.iter
     (fun name ->
       p "import * as %s from \"./%s\";\n" name (Naming.ts_file name))

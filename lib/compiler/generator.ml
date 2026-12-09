@@ -333,7 +333,7 @@ let artifacts_for ~go_module ~ocaml_profile ~ocaml_library target (schema : Sche
     :: List.concat_map
       (fun (module_ : Schema.module_) ->
         [ { path = "ocaml/" ^ Naming.ocaml_file module_.name;
-            contents = Codegen_ocaml.generate_module ~profile:ocaml_profile module_ };
+            contents = Codegen_ocaml.generate_module ~schema ~profile:ocaml_profile module_ };
           { path = "ocaml/" ^ Naming.snake_case module_.name ^ ".mli";
             contents = Codegen_ocaml.generate_signature ~profile:ocaml_profile module_ } ])
       modules

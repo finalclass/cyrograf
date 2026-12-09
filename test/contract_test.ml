@@ -250,6 +250,46 @@ let test_descriptor () =
     incr failures;
     Printf.printf "FAIL: descriptor root\n"
 
+let count_substring ~needle haystack =
+  let needle_len = String.length needle in
+  let haystack_len = String.length haystack in
+  let rec loop pos acc =
+    if pos + needle_len > haystack_len then acc
+    else if String.sub haystack pos needle_len = needle then
+      loop (pos + needle_len) (acc + 1)
+    else
+      loop (pos + 1) acc
+  in
+  loop 0 0
+
+let test_single_pass_wire_codegen () =
+  let schema = expect_ok "compile" (CC.compile ~sources:(example_sources ())) in
+  let orders =
+    match Schema.find_module schema "Orders" with
+    | Some m -> m
+    | None -> failwith "Orders missing"
+  in
+  let msg_count = List.length orders.Schema.messages in
+  let artifacts =
+    expect_ok "generate ocaml+ts"
+      (CC.generate ~targets:[ CC.Ocaml; CC.Typescript ] ~schema ())
+  in
+  let find path =
+    match List.find_opt (fun (a : CC.artifact) -> a.path = path) artifacts with
+    | Some a -> a.contents
+    | None -> failwith ("missing artifact " ^ path)
+  in
+  let orders_ml = find "ocaml/orders.ml" in
+  check "ocaml single-pass of_string count"
+    (count_substring ~needle:"Drut_runtime.of_string" orders_ml = msg_count);
+  check "ocaml single-pass to_string count"
+    (count_substring ~needle:"Drut_runtime.to_string" orders_ml = msg_count);
+  let orders_ts = find "typescript/orders.ts" in
+  check "ts single-pass parseWireText count"
+    (count_substring ~needle:"parseWireText(" orders_ts = msg_count);
+  check "ts single-pass stringifyWire count"
+    (count_substring ~needle:"stringifyWire(" orders_ts = msg_count)
+
 let () =
   test_compile_example ();
   test_generate_determinism ();
@@ -258,6 +298,7 @@ let () =
   test_diagnostics ();
   test_wire ();
   test_descriptor ();
+  test_single_pass_wire_codegen ();
   if !failures = 0 then Printf.printf "all contract tests passed\n"
   else begin
     Printf.printf "%d contract test(s) failed\n" !failures;
