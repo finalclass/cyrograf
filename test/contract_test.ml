@@ -282,8 +282,8 @@ let test_single_pass_wire_codegen () =
   let orders_ml = find "ocaml/orders.ml" in
   check "ocaml single-pass of_string count"
     (count_substring ~needle:"Drut_runtime.of_string" orders_ml = msg_count);
-  check "ocaml single-pass to_string count"
-    (count_substring ~needle:"Drut_runtime.to_string" orders_ml = msg_count);
+  check "ocaml direct-buffer zero Drut_runtime.to_string"
+    (count_substring ~needle:"Drut_runtime.to_string" orders_ml = 0);
   let orders_ts = find "typescript/orders.ts" in
   check "ts single-pass parseWireText count"
     (count_substring ~needle:"parseWireText(" orders_ts = msg_count);

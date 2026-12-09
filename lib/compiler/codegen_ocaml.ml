@@ -35,33 +35,33 @@ let external_enc_name (qualified : Schema.qualified) =
 let external_dec_name (qualified : Schema.qualified) =
   "__drut_dec_" ^ Naming.snake_case qualified.module_name ^ "__" ^ qualified.message_name
 
-let rec encode_expr ~all_external ~local expr (type_ : Schema.type_) =
+let rec encode_expr ~all_external ~local buf expr (type_ : Schema.type_) =
   match type_ with
   | Schema.Primitive Schema.String ->
-    Printf.sprintf "Drut_runtime.enc_string %s" expr
+    Printf.sprintf "Drut_runtime.buf_string %s %s" buf expr
   | Schema.Primitive Schema.Int ->
-    Printf.sprintf "Drut_runtime.enc_int %s" expr
+    Printf.sprintf "Drut_runtime.buf_int %s %s" buf expr
   | Schema.Primitive Schema.Float ->
-    Printf.sprintf "Drut_runtime.enc_float %s" expr
+    Printf.sprintf "Drut_runtime.buf_float %s %s" buf expr
   | Schema.Primitive Schema.Bool ->
-    Printf.sprintf "Drut_runtime.enc_bool %s" expr
+    Printf.sprintf "Drut_runtime.buf_bool %s %s" buf expr
   | Schema.Primitive Schema.Void ->
-    Printf.sprintf "(let _ = %s in Drut_runtime.enc_void ())" expr
+    Printf.sprintf "(let _ = %s in Drut_runtime.buf_void %s ())" expr buf
   | Schema.Primitive Schema.Date ->
-    Printf.sprintf "Drut_runtime.enc_string %s" expr
+    Printf.sprintf "Drut_runtime.buf_string %s %s" buf expr
   | Schema.Primitive Schema.Record ->
-    Printf.sprintf "Drut_runtime.enc_record %s" expr
+    Printf.sprintf "Drut_runtime.buf_record %s %s" buf expr
   | Schema.Reference qualified ->
     if (not all_external) && qualified.module_name = local then
-      Printf.sprintf "%s.encode_value %s" qualified.message_name (paren expr)
+      Printf.sprintf "%s.encode_value %s %s" qualified.message_name buf (paren expr)
     else
-      Printf.sprintf "%s %s" (external_enc_name qualified) (paren expr)
+      Printf.sprintf "%s %s %s" (external_enc_name qualified) buf (paren expr)
   | Schema.List inner ->
-    Printf.sprintf "Drut_runtime.enc_list (fun x -> %s) %s"
-      (encode_expr ~all_external ~local "x" inner) (paren expr)
+    Printf.sprintf "Drut_runtime.buf_list (fun b x -> %s) %s %s"
+      (encode_expr ~all_external ~local "b" "x" inner) buf (paren expr)
   | Schema.Optional inner ->
-    Printf.sprintf "Drut_runtime.enc_option (fun x -> %s) %s"
-      (encode_expr ~all_external ~local "x" inner) (paren expr)
+    Printf.sprintf "Drut_runtime.buf_option (fun b x -> %s) %s %s"
+      (encode_expr ~all_external ~local "b" "x" inner) buf (paren expr)
 
 let rec decode_expr ~all_external ~local expr (type_ : Schema.type_) =
   match type_ with
@@ -142,28 +142,30 @@ let external_codec (qualified : Schema.qualified) (message : Schema.message) =
   let local = qualified.module_name in
   (match message.kind with
    | Schema.Struct [] ->
-     p "let %s (() : %s.t) : (Drut_runtime.value, Cyrograf.Error.t) result =\n"
+     p "let %s (buf : Buffer.t) (() : %s.t) : (unit, Cyrograf.Error.t) result =\n"
        enc_name qual_mod;
-     p "  Ok (`List [])\n\n";
+     p "  Buffer.add_string buf \"[]\";\n";
+     p "  Ok ()\n\n";
      p "let %s (wire : Drut_runtime.value) : (%s.t, Cyrograf.Error.t) result =\n"
        dec_name qual_mod;
      p "  let open! Drut_runtime.Syntax in\n";
      p "  let* _ = Drut_runtime.dec_struct 0 wire in\n";
      p "  Ok ()\n"
    | Schema.Struct fields ->
-     p "let %s (v : %s.t) : (Drut_runtime.value, Cyrograf.Error.t) result =\n"
+     p "let %s (buf : Buffer.t) (v : %s.t) : (unit, Cyrograf.Error.t) result =\n"
        enc_name qual_mod;
      p "  let open! Drut_runtime.Syntax in\n";
+     p "  Buffer.add_char buf '[';\n";
      List.iteri
        (fun index (field : Schema.field) ->
-         p "  let* f%d = Drut_runtime.field %S (%s) in\n" index field.name
-           (encode_expr ~all_external:true ~local
+         if index > 0 then p "  Buffer.add_char buf ',';\n";
+         p "  let* () = Drut_runtime.field %S (%s) in\n" field.name
+           (encode_expr ~all_external:true ~local "buf"
               ("v." ^ qual_mod ^ "." ^ Naming.ocaml_field field.name)
               field.type_))
        fields;
-     p "  Ok (`List [";
-     List.iteri (fun index _ -> if index > 0 then p "; "; p "f%d" index) fields;
-     p "])\n\n";
+     p "  Buffer.add_char buf ']';\n";
+     p "  Ok ()\n\n";
      p "let %s (wire : Drut_runtime.value) : (%s.t, Cyrograf.Error.t) result =\n"
        dec_name qual_mod;
      p "  let open! Drut_runtime.Syntax in\n";
@@ -183,7 +185,7 @@ let external_codec (qualified : Schema.qualified) (message : Schema.message) =
        fields;
      p " }\n"
    | Schema.Variant constructors ->
-     p "let %s (v : %s.t) : (Drut_runtime.value, Cyrograf.Error.t) result =\n"
+     p "let %s (buf : Buffer.t) (v : %s.t) : (unit, Cyrograf.Error.t) result =\n"
        enc_name qual_mod;
      p "  let open! Drut_runtime.Syntax in\n";
      p "  match v with\n";
@@ -191,13 +193,15 @@ let external_codec (qualified : Schema.qualified) (message : Schema.message) =
        (fun (constructor : Schema.constructor) ->
          match constructor.payload with
          | Schema.Primitive Schema.Void ->
-           p "  | %s.%s -> Ok (`List [ `String %S; `Null ])\n"
-             qual_mod constructor.name constructor.name
+           p "  | %s.%s -> Buffer.add_string buf %S; Ok ()\n"
+             qual_mod constructor.name (Printf.sprintf "[%S,null]" constructor.name)
          | type_ ->
            p "  | %s.%s payload ->\n" qual_mod constructor.name;
-           p "    let* p = %s in\n"
-             (encode_expr ~all_external:true ~local "payload" type_);
-           p "    Ok (`List [ `String %S; p ])\n" constructor.name)
+           p "    Buffer.add_string buf %S;\n" (Printf.sprintf "[%S," constructor.name);
+           p "    let* () = %s in\n"
+             (encode_expr ~all_external:true ~local "buf" "payload" type_);
+           p "    Buffer.add_char buf ']';\n";
+           p "    Ok ()\n")
        constructors;
      p "\n";
      p "let %s (wire : Drut_runtime.value) : (%s.t, Cyrograf.Error.t) result =\n"
@@ -226,8 +230,9 @@ let text_conversions buffer =
   let prefix = "" in
   p "\n";
   p "  let to_drut (v : t) : (string, Cyrograf.Error.t) result =\n";
-  p "    match %s v with\n" (prefix ^ "encode_value");
-  p "    | Ok wire -> Ok (Drut_runtime.to_string_canonical wire)\n";
+  p "    let buf = Buffer.create 256 in\n";
+  p "    match %s buf v with\n" (prefix ^ "encode_value");
+  p "    | Ok () -> Ok (Buffer.contents buf)\n";
   p "    | Error _ as error -> error\n\n";
   p "  let from_drut (text : string) : (t, Cyrograf.Error.t) result =\n";
   p "    match Drut_runtime.of_string text with\n";
@@ -243,8 +248,9 @@ let struct_module ~profile ~module_name (message : Schema.message) fields =
    | [] ->
      p "  type t = unit\n\n";
      p "  let make () = ()\n\n";
-     p "  let encode_value () : (Drut_runtime.value, Cyrograf.Error.t) result =\n";
-     p "    Ok (`List [])\n\n";
+     p "  let encode_value (buf : Buffer.t) () : (unit, Cyrograf.Error.t) result =\n";
+     p "    Buffer.add_string buf \"[]\";\n";
+     p "    Ok ()\n\n";
      p "  let decode_value (wire : Drut_runtime.value) : (t, Cyrograf.Error.t) result =\n";
      p "    let open! Drut_runtime.Syntax in\n";
      p "    let* _ = Drut_runtime.dec_struct 0 wire in\n";
@@ -271,18 +277,19 @@ p "    %s : %s;\n" (Naming.ocaml_field field.name)
            (Naming.ocaml_field field.name))
        fields;
      p " }\n\n";
-     p "  let encode_value (v : t) : (Drut_runtime.value, Cyrograf.Error.t) result =\n";
+     p "  let encode_value (buf : Buffer.t) (v : t) : (unit, Cyrograf.Error.t) result =\n";
      p "    let open! Drut_runtime.Syntax in\n";
+     p "    Buffer.add_char buf '[';\n";
      List.iteri
        (fun index (field : Schema.field) ->
-         p "    let* f%d = Drut_runtime.field %S (%s) in\n" index field.name
-           (encode_expr ~all_external:false ~local
+         if index > 0 then p "    Buffer.add_char buf ',';\n";
+         p "    let* () = Drut_runtime.field %S (%s) in\n" field.name
+           (encode_expr ~all_external:false ~local "buf"
               ("v." ^ Naming.ocaml_field field.name)
               field.type_))
        fields;
-     p "    Ok (`List [";
-     List.iteri (fun index _ -> if index > 0 then p "; "; p "f%d" index) fields;
-     p "])\n\n";
+     p "    Buffer.add_char buf ']';\n";
+     p "    Ok ()\n\n";
      p "  let decode_value (wire : Drut_runtime.value) : (t, Cyrograf.Error.t) result =\n";
      p "    let open! Drut_runtime.Syntax in\n";
      p "    let* arr = Drut_runtime.dec_struct %d wire in\n" (List.length fields);
@@ -321,20 +328,22 @@ let variant_module ~profile ~module_name (message : Schema.message) constructors
       | Some type_ -> p "    | %s of %s\n" constructor.name type_)
     constructors;
   p "\n";
-  p "  let encode_value (v : t) : (Drut_runtime.value, Cyrograf.Error.t) result =\n";
+  p "  let encode_value (buf : Buffer.t) (v : t) : (unit, Cyrograf.Error.t) result =\n";
   p "    let open! Drut_runtime.Syntax in\n";
   p "    match v with\n";
   List.iter
     (fun (constructor : Schema.constructor) ->
       match constructor.payload with
       | Schema.Primitive Schema.Void ->
-        p "    | %s -> Ok (`List [ `String %S; `Null ])\n" constructor.name
-          constructor.name
+        p "    | %s -> Buffer.add_string buf %S; Ok ()\n" constructor.name
+          (Printf.sprintf "[%S,null]" constructor.name)
       | type_ ->
         p "    | %s payload ->\n" constructor.name;
-        p "      let* p = %s in\n"
-          (encode_expr ~all_external:false ~local "payload" type_);
-        p "      Ok (`List [ `String %S; p ])\n" constructor.name)
+        p "      Buffer.add_string buf %S;\n" (Printf.sprintf "[%S," constructor.name);
+        p "      let* () = %s in\n"
+          (encode_expr ~all_external:false ~local "buf" "payload" type_);
+        p "      Buffer.add_char buf ']';\n";
+        p "      Ok ()\n")
     constructors;
   p "\n";
   p "  let decode_value (wire : Drut_runtime.value) : (t, Cyrograf.Error.t) result =\n";

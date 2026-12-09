@@ -634,6 +634,89 @@ let enc_option encode = function
      | Ok encoded -> Ok encoded
      | Error _ as error -> error)
 
+let buf_string buf s =
+  let len = String.length s in
+  let rec needs_escape i =
+    if i >= len then false
+    else
+      let c = Char.code (String.unsafe_get s i) in
+      c < 0x20 || c = 0x22 || c = 0x5c || needs_escape (i + 1)
+  in
+  Buffer.add_char buf '"';
+  if not (needs_escape 0) then
+    Buffer.add_string buf s
+  else begin
+    for i = 0 to len - 1 do
+      let ch = String.unsafe_get s i in
+      match ch with
+      | '"' -> Buffer.add_string buf "\\\""
+      | '\\' -> Buffer.add_string buf "\\\\"
+      | '\b' -> Buffer.add_string buf "\\b"
+      | '\x0c' -> Buffer.add_string buf "\\f"
+      | '\n' -> Buffer.add_string buf "\\n"
+      | '\r' -> Buffer.add_string buf "\\r"
+      | '\t' -> Buffer.add_string buf "\\t"
+      | _ ->
+        let code = Char.code ch in
+        if code < 0x20 then Printf.bprintf buf "\\u%04x" code
+        else Buffer.add_char buf ch
+    done
+  end;
+  Buffer.add_char buf '"';
+  Ok ()
+
+let buf_bool buf b =
+  Buffer.add_string buf (if b then "true" else "false");
+  Ok ()
+
+let buf_void buf () =
+  Buffer.add_string buf "null";
+  Ok ()
+
+let buf_int buf i =
+  if Wire_int.in_range i then begin
+    Buffer.add_string buf (Wire_int.to_string i);
+    Ok ()
+  end else
+    error ~code:Cyrograf.Error.Code.int_out_of_range
+      (Printf.sprintf "integer %s is outside the Wire v1 range"
+         (Wire_int.to_string i))
+
+let buf_float buf f =
+  if is_finite f then begin
+    Yojson.Safe.to_buffer buf (shrink_double (`Float f));
+    Ok ()
+  end else
+    error ~code:Cyrograf.Error.Code.invalid_float
+      "non-finite floats are not valid Wire values"
+
+let buf_record buf value =
+  match check_finite value with
+  | Ok () ->
+    Yojson.Safe.to_buffer buf (canonical_numbers value);
+    Ok ()
+  | Error _ as error -> error
+
+let buf_list encode buf items =
+  Buffer.add_char buf '[';
+  let rec loop first = function
+    | [] ->
+      Buffer.add_char buf ']';
+      Ok ()
+    | item :: rest ->
+      if not first then Buffer.add_char buf ',';
+      (match encode buf item with
+       | Ok () -> loop false rest
+       | Error _ as error -> error)
+  in
+  loop true items
+
+let buf_option encode buf = function
+  | None ->
+    Buffer.add_string buf "null";
+    Ok ()
+  | Some value -> encode buf value
+
 let field name = function
   | Ok value -> Ok value
   | Error e -> Error (Cyrograf.Error.with_segment name e)
