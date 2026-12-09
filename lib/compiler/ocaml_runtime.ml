@@ -531,6 +531,8 @@ let of_string text =
 
 let to_string (value : value) = Yojson.Safe.to_string (canonical_numbers value)
 
+let to_string_canonical (value : value) = Yojson.Safe.to_string value
+
 let type_error expected value =
   error ~code:Cyrograf.Error.Code.type_mismatch
     (Printf.sprintf "expected %s but found %s" expected
@@ -606,13 +608,13 @@ let enc_void () = Ok `Null
 let enc_int i = Wire_int.to_yojson i
 
 let enc_float f =
-  if is_finite f then Ok (`Float f)
+  if is_finite f then Ok (shrink_double (`Float f))
   else
     error ~code:Cyrograf.Error.Code.invalid_float "non-finite floats are not valid Wire values"
 
 let enc_record value =
   match check_finite value with
-  | Ok () -> Ok value
+  | Ok () -> Ok (canonical_numbers value)
   | Error _ as error -> error
 
 let enc_list encode items =

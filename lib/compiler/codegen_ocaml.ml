@@ -227,7 +227,7 @@ let text_conversions buffer =
   p "\n";
   p "  let to_drut (v : t) : (string, Cyrograf.Error.t) result =\n";
   p "    match %s v with\n" (prefix ^ "encode_value");
-  p "    | Ok wire -> Ok (Drut_runtime.to_string wire)\n";
+  p "    | Ok wire -> Ok (Drut_runtime.to_string_canonical wire)\n";
   p "    | Error _ as error -> error\n\n";
   p "  let from_drut (text : string) : (t, Cyrograf.Error.t) result =\n";
   p "    match Drut_runtime.of_string text with\n";
